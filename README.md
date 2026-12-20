@@ -213,7 +213,8 @@ in the snapshot of its parent commit. Requires full history.
 sekr benchmark git --range HEAD --budget 8 --output .sekr/benchmark.json
 ```
 
-Results and the v0.2 decision are in `experiment-pack/v0.2/`.
+Results: `experiment-pack/v0.2/` (graph proximity hurt retrieval, PIVOT) and
+`experiment-pack/v0.3/` (seed-expansion fix, validated on held-out commits).
 
 ## MCP server
 

@@ -24,6 +24,7 @@ ARTIFACT_TYPE_WEIGHT = 0.15
 EVIDENCE_QUALITY_WEIGHT = 0.10
 CONFIDENCE_WEIGHT = 0.10
 FRESHNESS_WEIGHT = 0.05
+GRAPH_SEED_COUNT = 3
 
 WEIGHTS = {
     "term_match": TERM_MATCH_WEIGHT,
@@ -75,6 +76,10 @@ class RankedCandidate:
     score: float
     components: Mapping[str, float]
     explanation: Sequence[str]
+
+
+def _artifact_tokens(artifact) -> set[str]:
+    return set(normalize_tokens((artifact.id, artifact.title, artifact.description, artifact.path or "")))
 
 
 def tokenize_task(task: str) -> tuple[str, ...]:
@@ -202,9 +207,10 @@ class ContextCompiler:
         facts_by_artifact = self._facts_by_artifact(
             candidate.artifact.id for candidate in candidates
         )
+        graph_expansion = self._seed_test_expansion(candidates, task_tokens)
         ranked = sorted(
             (
-                self.score(candidate, task_tokens, facts_by_artifact)
+                self.score(candidate, task_tokens, facts_by_artifact, graph_expansion)
                 for candidate in candidates
             ),
             key=lambda result: (-result.score, result.candidate.artifact.id),
@@ -242,12 +248,15 @@ class ContextCompiler:
         candidate: SearchCandidate,
         task_tokens: Sequence[str],
         facts_by_artifact: Mapping[str, Sequence[KnowledgeFact]] | None = None,
+        graph_expansion: frozenset[str] = frozenset(),
     ) -> RankedCandidate:
         artifact = candidate.artifact
-        artifact_tokens = set(normalize_tokens((artifact.id, artifact.title, artifact.description, artifact.path or "")))
         requested = set(task_tokens)
-        term_match = len(requested.intersection(artifact_tokens)) / max(len(requested), 1)
-        relation_proximity = 1.0 if any(entry.startswith("relation:1:") for entry in candidate.score_evidence) else 0.5 if any(entry.startswith("relation:2:") for entry in candidate.score_evidence) else 0.0
+        term_match = len(requested.intersection(_artifact_tokens(artifact))) / max(len(requested), 1)
+        # Graph proximity only promotes tests directly related to the strongest
+        # text matches (see _seed_test_expansion). Rewarding every neighbour
+        # let import hubs outrank direct matches (experiment pack v0.2).
+        relation_proximity = 1.0 if artifact.id in graph_expansion else 0.0
         # Attached facts are the facts returned with this candidate, so their
         # quality contributes equally with the artifact's own quality.
         facts = facts_by_artifact.get(artifact.id, ()) if facts_by_artifact is not None else ()
@@ -266,6 +275,40 @@ class ContextCompiler:
             *candidate.score_evidence,
         )
         return RankedCandidate(candidate, sum(components.values()), components, explanation)
+
+    def _seed_test_expansion(
+        self, candidates: Sequence[SearchCandidate], task_tokens: Sequence[str]
+    ) -> frozenset[str]:
+        """Tests one relation away from the top text-matching candidates.
+
+        Seeds are the ``GRAPH_SEED_COUNT`` candidates with the most task terms
+        (ties broken by ID). Only ``test`` artifacts adjacent to a seed get the
+        relation-proximity component.
+        """
+        requested = set(task_tokens)
+        overlaps = {
+            candidate.artifact.id: len(requested.intersection(_artifact_tokens(candidate.artifact)))
+            for candidate in candidates
+        }
+        seeds = {
+            identifier
+            for identifier in sorted(overlaps, key=lambda item: (-overlaps[item], item))[:GRAPH_SEED_COUNT]
+            if overlaps[identifier] > 0
+        }
+        if not seeds:
+            return frozenset()
+        tests = {
+            candidate.artifact.id for candidate in candidates if candidate.artifact.artifact_type == "test"
+        }
+        with sqlite3.connect(self.repository.path) as connection:
+            relations = connection.execute("SELECT source_id, target_id FROM relations").fetchall()
+        expansion = set()
+        for source_id, target_id in relations:
+            if source_id in seeds and target_id in tests:
+                expansion.add(target_id)
+            if target_id in seeds and source_id in tests:
+                expansion.add(source_id)
+        return frozenset(expansion)
 
     def _facts_by_artifact(self, artifact_ids: Iterable[str]) -> dict[str, tuple[KnowledgeFact, ...]]:
         ids = tuple(sorted(set(artifact_ids)))
