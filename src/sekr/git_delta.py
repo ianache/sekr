@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
@@ -103,9 +103,14 @@ class GitDeltaSource:
             if not _OBJECT_ID.fullmatch(commit_id) or not author or not timestamp:
                 raise self._metadata_error()
             try:
-                datetime.fromisoformat(timestamp)
+                parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
             except ValueError as error:
                 raise self._metadata_error() from error
+            if parsed.tzinfo is None:
+                raise self._metadata_error()
+            # Normalize to UTC "Z": Git versions differ in how %aI prints UTC,
+            # and string sorting is only chronological within a single offset.
+            timestamp = parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             commits.append(
                 {
                     "id": commit_id,
