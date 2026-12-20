@@ -33,6 +33,23 @@ function Resolve-InputFile([string]$Path, [string]$Name) {
     return (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
 }
 
+function Format-ReportPath([string]$Path) {
+    # Reports are committed: never record absolute local paths (user names, folders).
+    $root = [System.IO.Path]::GetFullPath($repositoryRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+    $full = [System.IO.Path]::GetFullPath($Path)
+    if ($full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $full.Substring($root.Length).Replace([System.IO.Path]::DirectorySeparatorChar, '/')
+    }
+    return "<external>/" + [System.IO.Path]::GetFileName($full)
+}
+
+function Format-ReportCommand([string]$Executable, [string[]]$Arguments) {
+    $rendered = foreach ($argument in $Arguments) {
+        if ([System.IO.Path]::IsPathRooted($argument)) { Format-ReportPath $argument } else { $argument }
+    }
+    return "$(Format-ReportPath $Executable) $($rendered -join ' ')"
+}
+
 function ConvertTo-WindowsCommandLineArgument([string]$Value) {
     if ($Value.Length -eq 0) {
         return '""'
@@ -238,19 +255,19 @@ $report = @(
     ""
     "## Inputs"
     ""
-    "- Executable: ``$exePath``"
-    "- Dataset: ``$datasetPath``"
-    "- Oracle: ``$oraclePath``"
-    "- Expected results: ``$expectedPath``"
-    "- Output directory: ``$outputPath``"
+    "- Executable: ``$(Format-ReportPath $exePath)``"
+    "- Dataset: ``$(Format-ReportPath $datasetPath)``"
+    "- Oracle: ``$(Format-ReportPath $oraclePath)``"
+    "- Expected results: ``$(Format-ReportPath $expectedPath)``"
+    "- Output directory: ``$(Format-ReportPath $outputPath)``"
     ""
     "## Commands"
     ""
     '```text'
-    "$exePath $($loadArguments -join ' ')"
-    "$exePath $($validateArguments -join ' ')"
-    "$exePath $($compileArguments -join ' ')"
-    "$exePath $($evaluationArguments -join ' ')"
+    (Format-ReportCommand $exePath $loadArguments)
+    (Format-ReportCommand $exePath $validateArguments)
+    (Format-ReportCommand $exePath $compileArguments)
+    (Format-ReportCommand $exePath $evaluationArguments)
     '```'
     ""
     "## Baseline metrics"
