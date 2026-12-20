@@ -6,7 +6,9 @@ import os
 from pathlib import Path
 from typing import Sequence
 
+from sekr.benchmark import run_benchmark
 from sekr.compiler import ContextCompiler, evaluate_case
+from sekr.git_dataset import build_git_dataset
 from sekr.db import KnowledgeRepository, load_dataset, validate_dataset
 from sekr.delta import build_delta
 from sekr.errors import StructuredError
@@ -50,6 +52,10 @@ def _build_parser() -> _Parser:
     load = dataset_commands.add_parser("load")
     load.add_argument("--db", required=True, metavar="PATH")
     load.add_argument("--source", required=True, metavar="PATH")
+    from_git = dataset_commands.add_parser("from-git")
+    from_git.add_argument("--rev", default="HEAD", metavar="REF")
+    from_git.add_argument("--repo", default=".", metavar="PATH")
+    from_git.add_argument("--output", required=True, metavar="PATH")
 
     context = commands.add_parser("context")
     context_commands = context.add_subparsers(dest="context_command", required=True)
@@ -91,6 +97,15 @@ def _build_parser() -> _Parser:
     knowledge_check.add_argument("--baseline", required=True, metavar="PATH")
     knowledge_check.add_argument("--policy", metavar="PATH")
     knowledge_check.add_argument("--output", metavar="PATH")
+
+    benchmark = commands.add_parser("benchmark")
+    benchmark_commands = benchmark.add_subparsers(dest="benchmark_command", required=True)
+    benchmark_git = benchmark_commands.add_parser("git")
+    benchmark_git.add_argument("--range", required=True, metavar="REVS", dest="rev_range")
+    benchmark_git.add_argument("--repo", default=".", metavar="PATH")
+    benchmark_git.add_argument("--budget", default=8, type=_positive_integer, metavar="N")
+    benchmark_git.add_argument("--min-oracle", default=2, type=_positive_integer, metavar="N")
+    benchmark_git.add_argument("--output", metavar="PATH")
 
     knowledge_snapshot = commands.add_parser("knowledge-snapshot")
     knowledge_snapshot.add_argument("--input", required=True, metavar="PATH")
@@ -165,6 +180,25 @@ def _dispatch(arguments: argparse.Namespace) -> dict[str, object]:
     if arguments.command == "knowledge-snapshot":
         return build_knowledge_snapshot(arguments.input)
 
+    if arguments.command == "benchmark":
+        report = run_benchmark(
+            arguments.repo, arguments.rev_range,
+            budget=arguments.budget, min_oracle=arguments.min_oracle,
+        )
+        if arguments.output:
+            _write_json_file(arguments.output, report, "BENCHMARK_OUTPUT_ERROR")
+            return {key: report[key] for key in report if key != "cases"}
+        return report
+
+    if arguments.command == "dataset" and arguments.dataset_command == "from-git":
+        dataset = build_git_dataset(arguments.repo, arguments.rev)
+        _write_json_file(arguments.output, dataset, "DATASET_OUTPUT_ERROR")
+        return {
+            "source_commit": dataset["metadata"]["source_commit"],
+            "counts": {"artifacts": len(dataset["artifacts"]), "relations": len(dataset["relations"])},
+            "output": arguments.output,
+        }
+
     if arguments.command == "dataset":
         if arguments.dataset_command == "load":
             load_dataset(arguments.db, arguments.source)
@@ -226,6 +260,13 @@ def _dispatch(arguments: argparse.Namespace) -> dict[str, object]:
         "Context evaluation is not available until the evaluation oracle is installed",
         {"case": arguments.case},
     )
+
+
+def _write_json_file(path: str, payload: dict[str, object], code: str) -> None:
+    try:
+        Path(path).write_bytes(_serialize(payload))
+    except OSError as error:
+        raise StructuredError(code, "Output file could not be written") from error
 
 
 def _serialize(payload: dict[str, object]) -> bytes:
