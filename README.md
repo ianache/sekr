@@ -196,6 +196,25 @@ Run the tests:
 pytest -q
 ```
 
+## History-based benchmark
+
+Extract a dataset from any Git repository at a pinned commit, with `path@sha`
+evidence and import relations, and no curated task profiles:
+
+```powershell
+sekr dataset from-git --rev HEAD --output .sekr/dataset-head.json
+```
+
+Benchmark the compiler against the text baseline on real commits: each commit
+subject is a task and the files the commit modified are its oracle, looked up
+in the snapshot of its parent commit. Requires full history.
+
+```powershell
+sekr benchmark git --range HEAD --budget 8 --output .sekr/benchmark.json
+```
+
+Results and the v0.2 decision are in `experiment-pack/v0.2/`.
+
 ## MCP server
 
 Install the MCP extra when the server is the only optional feature you need:
