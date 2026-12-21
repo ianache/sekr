@@ -50,9 +50,11 @@ def test_evaluation_reports_zero_denominators_and_false_positive_ids(seeded_db, 
     assert report.compiler.precision_at_k == 0.0
     assert report.compiler.critical_recall == 0.0
     assert report.compiler.false_positive_rate == pytest.approx(2 / 9)
+    # The regression test is promoted by graph expansion from the top text
+    # matches, so it now ranks first.
     assert report.compiler.false_positive_ids == (
-        "feature.tenant_coder_activation",
         "test.active_values_exclude_inactive",
+        "feature.tenant_coder_activation",
     )
 
 

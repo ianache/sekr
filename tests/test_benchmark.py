@@ -109,3 +109,43 @@ def test_cli_writes_dataset_and_benchmark_files(history: Path, tmp_path: Path, c
     printed = json.loads(capsys.readouterr().out)
     assert "cases" not in printed and printed["caseCount"] == 1
     assert json.loads(report_path.read_text(encoding="utf-8"))["cases"][0]["task"] == "correct invoice total"
+
+
+def test_graph_expansion_promotes_tests_of_top_matches_not_import_hubs(tmp_path: Path):
+    from sekr.compiler import ContextCompiler
+    from sekr.db import KnowledgeRepository, load_dataset
+
+    def artifact(identifier: str, kind: str, title: str) -> dict[str, object]:
+        return {"id": identifier, "artifact_type": kind, "title": title, "description": "", "path": identifier,
+                "evidence": [identifier], "confidence": "VERIFIED"}
+
+    def relation(source: str, target: str, kind: str) -> dict[str, object]:
+        return {"id": f"{source}->{target}", "source_id": source, "target_id": target, "relation_type": kind,
+                "evidence": [source], "confidence": "VERIFIED"}
+
+    dataset = {
+        "metadata": {"version": "t", "source_commit": "t", "generated_at": "t"},
+        "artifacts": [
+            artifact("billing", "symbol", "invoice billing totals"),
+            artifact("hub", "symbol", "shared errors"),
+            artifact("test_billing", "test", "checks"),
+            artifact("test_hub", "test", "checks"),
+            artifact("docs", "document", "invoice guide"),
+        ],
+        "relations": [
+            relation("billing", "hub", "uses"),
+            relation("billing", "test_billing", "verified_by"),
+            relation("hub", "test_hub", "verified_by"),
+        ],
+        "facts": [],
+        "task_profiles": [],
+    }
+    source = tmp_path / "dataset.json"
+    source.write_text(json.dumps(dataset), encoding="utf-8")
+    db = tmp_path / "k.sqlite"
+    load_dataset(db, source)
+
+    package = ContextCompiler(KnowledgeRepository(db)).compile("fix invoice totals", 3)
+    selected = [item.id for item in package.items]
+    assert selected[:2] == ["billing", "test_billing"]
+    assert "hub" not in selected and "test_hub" not in selected
