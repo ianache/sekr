@@ -1,6 +1,18 @@
 # SEKR Context Compiler
 
-SEKR is a local, deterministic proof of concept for compiling a bounded context package for the sole supported case: Tenant/Coder activation and deactivation. It reads a curated JSON dataset from SQLite and returns evidence-backed artifacts for a task. Its default compiler workflow uses no external services; Neo4j is an optional P2 projection target.
+SEKR is a local, deterministic **context compiler and retrieval-evaluation proof of concept**. Given a task and a validated knowledge dataset in SQLite, it ranks artifacts and compiles a bounded context package with provenance, facts, confidence and warnings. It is intended to investigate how software-engineering agents can retrieve useful evidence; it is not an autonomous knowledge authority or a production-ready multi-tenant service.
+
+The compiler accepts task text independently of a product. Tenant/Coder is the established curated regression example; the separate SIGO suite is **synthetic**, not verified product knowledge. Generalization to other corpora and roles remains an experimental question. The current ranking includes fixed type weights and a test-specific graph expansion; changing datasets alone does not establish retrieval quality.
+
+## Capabilities and use cases
+
+- **Compile task context:** load a validated JSON knowledge dataset into SQLite, rank candidates and return a bounded package of artifacts and attached facts. Use it to prototype evidence-backed context for a development task.
+- **Evaluate retrieval:** compare the compiler with a deterministic token-overlap baseline using a separate oracle, or run a hash-pinned declarative suite. These metrics evaluate retrieval; they do not establish answer correctness, semantic entailment, abstention, or authorization.
+- **Inspect change:** generate a deterministic Git delta and compare knowledge snapshots for structural violations and drift. The history benchmark uses changed files as a proxy oracle, not human relevance judgments.
+- **Expose local tools:** the optional MCP server exposes `compile_context` over stdio against its configured SQLite database. It is not a remotely authenticated gateway.
+- **Project a graph:** optionally validate and project a dataset to Neo4j; the default compiler does not require Neo4j.
+
+SQLite is the current local storage mechanism. This repository does not yet implement a production SQLite FTS5 + Qdrant hybrid retrieval pipeline or enterprise identity and tenant enforcement. Do not expose the local MCP server to untrusted users as a substitute for those controls.
 
 ## Setup
 
@@ -47,6 +59,14 @@ Evaluate the compiler against the deterministic normalized-token-overlap text ba
 ```powershell
 python -B -m sekr.cli context evaluate --case coder-activation --budget 6
 ```
+
+Run the synthetic SIGO declarative suite using the same evaluator:
+
+```powershell
+python -m sekr.cli context evaluate --suite data/suites/sigo/suite.json --case installation --budget 6
+```
+
+Suite version 1 pins the corpus and per-case oracle with SHA-256 and declares the fixed `legacy-v1` ranking policy. Paths resolve beneath the suite directory. The suite mode loads verified bytes into temporary SQLite, reports input digests, and must not be combined with explicit legacy database, oracle, fixture, or manifest options. The oracle is used for scoring, not as input to compilation.
 
 ### Knowledge delta
 
@@ -298,4 +318,4 @@ The live Neo4j test runs twice against the configured endpoint and compares both
 
 ## Scope boundaries
 
-This PoC is local and deterministic. It supports only Tenant/Coder activation and deactivation. External source services, additional domains, automatic oracle generation, live source ingestion, and deferred retrieval features remain deferred.
+This PoC is local and deterministic for fixed inputs. Tenant/Coder and synthetic SIGO are examples, not evidence of validated performance across arbitrary domains. External source services, automatic oracle generation, live source ingestion, production authorization, Qdrant hybrid retrieval and further retrieval features remain deferred.
