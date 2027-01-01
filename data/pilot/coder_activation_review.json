@@ -399,9 +399,9 @@
     {
       "id": "coder-26",
       "category": "multisalto",
-      "question": "¿Qué consumidor Kafka procesa la baja después de persistirla?",
+      "question": "Según el fixture, ¿se identifica algún consumidor Kafka que procese la baja después de persistirla? Si se identifica, ¿cuál?",
       "outcome": "insufficient_evidence",
-      "expected": "La cadena documentada llega a la persistencia; no identifica consumidor ni tópico.",
+      "expected": "El fixture no identifica ningún consumidor Kafka para procesar la baja después de persistirla.",
       "evidence": []
     },
     {
