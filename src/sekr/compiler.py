@@ -100,9 +100,10 @@ def evaluate_case(
     *,
     case: str,
     budget: int,
+    task: str | None = None,
 ) -> EvaluationReport:
     """Evaluate compiler retrieval against a local oracle and text baseline."""
-    task = _EVALUATION_TASKS.get(case)
+    task = task if task is not None else _EVALUATION_TASKS.get(case)
     if task is None:
         raise StructuredError("EVALUATION_UNAVAILABLE", "Unknown evaluation case", {"case": case})
     expected_ids, critical_ids = _read_oracle(oracle_path)
