@@ -1,0 +1,11 @@
+{
+  "metadata": {"version": "synthetic-1", "source_commit": "synthetic-sigo-v1", "generated_at": "2027-01-01T00:00:00Z", "description": "Synthetic example, not verified product knowledge"},
+  "artifacts": [
+    {"id": "sigo.install", "artifact_type": "feature", "title": "Installation request", "description": "Installation produces a contract.", "path": "synthetic/install.md", "evidence": ["synthetic/install.md:1"], "confidence": "VERIFIED"},
+    {"id": "sigo.contract", "artifact_type": "document", "title": "Installation contract", "description": "A completed installation produces a contract.", "path": "synthetic/contract.md", "evidence": ["synthetic/contract.md:1"], "confidence": "VERIFIED"},
+    {"id": "sigo.maintenance", "artifact_type": "feature", "title": "Maintenance request", "description": "Maintenance does not produce a contract.", "path": "synthetic/maintenance.md", "evidence": ["synthetic/maintenance.md:1"], "confidence": "VERIFIED"}
+  ],
+  "relations": [{"id": "sigo.install.contract", "source_id": "sigo.install", "target_id": "sigo.contract", "relation_type": "produces", "evidence": ["synthetic/install.md:1"], "confidence": "VERIFIED"}],
+  "facts": [],
+  "task_profiles": []
+}
