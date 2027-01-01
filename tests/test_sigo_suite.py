@@ -62,3 +62,16 @@ def test_missing_oracle_evidence_is_an_error_not_an_abstention(tmp_path):
     with pytest.raises(StructuredError) as exc:
         evaluate_case(str(db), str(oracle), case="installation", budget=1, task=resolved.task)
     assert exc.value.code == "EVALUATION_UNAVAILABLE"
+
+
+def test_synthetic_maintenance_cli_returns_relevant_item_at_one():
+    result = subprocess.run(
+        [sys.executable, "-m", "sekr.cli", "context", "evaluate",
+         "--suite", "data/suites/sigo/suite.json", "--case", "maintenance",
+         "--budget", "1"], capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stdout
+    report = json.loads(result.stdout)
+    assert report["case"] == "maintenance"
+    assert report["compiler"]["criticalRecall"] == 1.0
+    assert report["compiler"]["falsePositiveIds"] == []
