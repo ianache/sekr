@@ -1,0 +1,440 @@
+{
+  "status": "draft_for_af_qa_review",
+  "fixture": "data/coder_activation.json",
+  "fixture_commit": "b0c2f3a6ada0be4be807155aaed1e0e51f97e27d",
+  "scope": "Tenant/Coder fixture only; no product or production mapping",
+  "cases": [
+    {
+      "id": "coder-01",
+      "category": "directa",
+      "question": "¿Qué operaciones expone la API de valores Coder?",
+      "outcome": "answer",
+      "expected": "Activar, desactivar y listar.",
+      "evidence": [
+        "endpoint.coder_values"
+      ]
+    },
+    {
+      "id": "coder-02",
+      "category": "directa",
+      "question": "¿Qué campo distingue valores activos de inactivos?",
+      "outcome": "answer",
+      "expected": "El indicador active.",
+      "evidence": [
+        "table.tenant_coder_values"
+      ]
+    },
+    {
+      "id": "coder-03",
+      "category": "directa",
+      "question": "¿Qué servicio activa valores Coder?",
+      "outcome": "answer",
+      "expected": "CoderValueService.",
+      "evidence": [
+        "symbol.coder_value_service"
+      ]
+    },
+    {
+      "id": "coder-04",
+      "category": "directa",
+      "question": "¿Qué repositorio usa el servicio para persistir el estado activo?",
+      "outcome": "answer",
+      "expected": "CoderValueRepository.",
+      "evidence": [
+        "symbol.coder_value_repository"
+      ]
+    },
+    {
+      "id": "coder-05",
+      "category": "directa",
+      "question": "¿Qué regresión verifica la exclusión de desactivados?",
+      "outcome": "answer",
+      "expected": "Active values exclude inactive values.",
+      "evidence": [
+        "test.active_values_exclude_inactive"
+      ]
+    },
+    {
+      "id": "coder-06",
+      "category": "directa",
+      "question": "¿Qué regla debe cumplir una consulta de valores activos?",
+      "outcome": "answer",
+      "expected": "Excluir valores inactivos.",
+      "evidence": [
+        "fact.active_query_filters_state"
+      ]
+    },
+    {
+      "id": "coder-07",
+      "category": "directa",
+      "question": "¿Qué tabla almacena el indicador de actividad?",
+      "outcome": "answer",
+      "expected": "tenant_coder_values.",
+      "evidence": [
+        "table.tenant_coder_values"
+      ]
+    },
+    {
+      "id": "coder-08",
+      "category": "multisalto",
+      "question": "Desde la funcionalidad de activación, ¿qué API la expone y qué servicio invoca?",
+      "outcome": "answer",
+      "expected": "La API de valores Coder invoca CoderValueService.",
+      "evidence": [
+        "feature.tenant_coder_activation",
+        "endpoint.coder_values",
+        "symbol.coder_value_service"
+      ],
+      "relations": [
+        {
+          "source_id": "feature.tenant_coder_activation",
+          "target_id": "endpoint.coder_values",
+          "relation_type": "exposed_by"
+        },
+        {
+          "source_id": "endpoint.coder_values",
+          "target_id": "symbol.coder_value_service",
+          "relation_type": "calls"
+        }
+      ]
+    },
+    {
+      "id": "coder-09",
+      "category": "multisalto",
+      "question": "¿Qué camino conecta la API con la tabla que guarda el estado?",
+      "outcome": "answer",
+      "expected": "API → CoderValueService → CoderValueRepository → tenant_coder_values.",
+      "evidence": [
+        "endpoint.coder_values",
+        "symbol.coder_value_service",
+        "symbol.coder_value_repository",
+        "table.tenant_coder_values"
+      ],
+      "relations": [
+        {
+          "source_id": "endpoint.coder_values",
+          "target_id": "symbol.coder_value_service",
+          "relation_type": "calls"
+        },
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "symbol.coder_value_repository",
+          "relation_type": "uses"
+        },
+        {
+          "source_id": "symbol.coder_value_repository",
+          "target_id": "table.tenant_coder_values",
+          "relation_type": "persists_to"
+        }
+      ]
+    },
+    {
+      "id": "coder-10",
+      "category": "multisalto",
+      "question": "¿Qué prueba verifica el servicio detrás de la API?",
+      "outcome": "answer",
+      "expected": "Active values exclude inactive values.",
+      "evidence": [
+        "endpoint.coder_values",
+        "symbol.coder_value_service",
+        "test.active_values_exclude_inactive"
+      ],
+      "relations": [
+        {
+          "source_id": "endpoint.coder_values",
+          "target_id": "symbol.coder_value_service",
+          "relation_type": "calls"
+        },
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "test.active_values_exclude_inactive",
+          "relation_type": "verified_by"
+        }
+      ]
+    },
+    {
+      "id": "coder-11",
+      "category": "multisalto",
+      "question": "¿Qué ADR condiciona la funcionalidad que publica la API?",
+      "outcome": "answer",
+      "expected": "ADR: preserve Coder activation history.",
+      "evidence": [
+        "endpoint.coder_values",
+        "feature.tenant_coder_activation",
+        "document.adr_coder_activation"
+      ],
+      "relations": [
+        {
+          "source_id": "feature.tenant_coder_activation",
+          "target_id": "endpoint.coder_values",
+          "relation_type": "exposed_by"
+        },
+        {
+          "source_id": "feature.tenant_coder_activation",
+          "target_id": "document.adr_coder_activation",
+          "relation_type": "constrained_by"
+        }
+      ]
+    },
+    {
+      "id": "coder-12",
+      "category": "multisalto",
+      "question": "¿Cómo llega el servicio de dominio hasta la persistencia del indicador?",
+      "outcome": "answer",
+      "expected": "Usa CoderValueRepository, que persiste en tenant_coder_values.",
+      "evidence": [
+        "symbol.coder_value_service",
+        "symbol.coder_value_repository",
+        "table.tenant_coder_values"
+      ],
+      "relations": [
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "symbol.coder_value_repository",
+          "relation_type": "uses"
+        },
+        {
+          "source_id": "symbol.coder_value_repository",
+          "target_id": "table.tenant_coder_values",
+          "relation_type": "persists_to"
+        }
+      ]
+    },
+    {
+      "id": "coder-13",
+      "category": "multisalto",
+      "question": "¿Qué conecta la funcionalidad de activación con la regresión de filtrado?",
+      "outcome": "answer",
+      "expected": "La API invoca CoderValueService, verificado por la regresión de exclusión de inactivos.",
+      "evidence": [
+        "feature.tenant_coder_activation",
+        "endpoint.coder_values",
+        "symbol.coder_value_service",
+        "test.active_values_exclude_inactive"
+      ],
+      "relations": [
+        {
+          "source_id": "feature.tenant_coder_activation",
+          "target_id": "endpoint.coder_values",
+          "relation_type": "exposed_by"
+        },
+        {
+          "source_id": "endpoint.coder_values",
+          "target_id": "symbol.coder_value_service",
+          "relation_type": "calls"
+        },
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "test.active_values_exclude_inactive",
+          "relation_type": "verified_by"
+        }
+      ]
+    },
+    {
+      "id": "coder-14",
+      "category": "multisalto",
+      "question": "¿La API llama directamente a tenant_coder_values según las relaciones documentadas?",
+      "outcome": "answer",
+      "expected": "No hay una llamada directa documentada: la ruta pasa por el servicio y su repositorio.",
+      "evidence": [
+        "endpoint.coder_values",
+        "symbol.coder_value_service",
+        "symbol.coder_value_repository",
+        "table.tenant_coder_values"
+      ],
+      "relations": [
+        {
+          "source_id": "endpoint.coder_values",
+          "target_id": "symbol.coder_value_service",
+          "relation_type": "calls"
+        },
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "symbol.coder_value_repository",
+          "relation_type": "uses"
+        },
+        {
+          "source_id": "symbol.coder_value_repository",
+          "target_id": "table.tenant_coder_values",
+          "relation_type": "persists_to"
+        }
+      ]
+    },
+    {
+      "id": "coder-15",
+      "category": "identidad",
+      "question": "Al decir «repositorio Coder usado por el servicio», ¿cuál es la entidad vinculada?",
+      "outcome": "answer",
+      "expected": "symbol.coder_value_repository; no sustituirlo por el artefacto de nombre parecido.",
+      "evidence": [
+        "symbol.coder_value_service",
+        "symbol.coder_value_repository"
+      ],
+      "relations": [
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "symbol.coder_value_repository",
+          "relation_type": "uses"
+        }
+      ]
+    },
+    {
+      "id": "coder-16",
+      "category": "identidad",
+      "question": "¿El símbolo CoderValueRepository y el artefacto Tenant Coder repository tienen el mismo identificador?",
+      "outcome": "answer",
+      "expected": "No: son registros con IDs distintos; eso no demuestra que sean implementaciones distintas.",
+      "evidence": [
+        "symbol.coder_value_repository",
+        "repository.tenant_coder_repository"
+      ]
+    },
+    {
+      "id": "coder-17",
+      "category": "identidad",
+      "question": "Al pedir el componente que atiende la API, ¿se refiere al endpoint o al servicio de dominio?",
+      "outcome": "answer",
+      "expected": "El servicio invocado es CoderValueService; el endpoint es el que lo invoca.",
+      "evidence": [
+        "endpoint.coder_values",
+        "symbol.coder_value_service"
+      ],
+      "relations": [
+        {
+          "source_id": "endpoint.coder_values",
+          "target_id": "symbol.coder_value_service",
+          "relation_type": "calls"
+        }
+      ]
+    },
+    {
+      "id": "coder-18",
+      "category": "identidad",
+      "question": "¿Qué artefacto describe la decisión de preservar historial, no la prueba de exclusión?",
+      "outcome": "answer",
+      "expected": "El ADR de activación, no la prueba de regresión.",
+      "evidence": [
+        "document.adr_coder_activation",
+        "test.active_values_exclude_inactive"
+      ]
+    },
+    {
+      "id": "coder-19",
+      "category": "identidad",
+      "question": "¿El registro de exportación de facturas es la pieza que persiste el estado Coder?",
+      "outcome": "answer",
+      "expected": "No; el repositorio vinculado al servicio Coder es CoderValueRepository.",
+      "evidence": [
+        "component.billing_invoice_export",
+        "symbol.coder_value_service",
+        "symbol.coder_value_repository"
+      ],
+      "relations": [
+        {
+          "source_id": "symbol.coder_value_service",
+          "target_id": "symbol.coder_value_repository",
+          "relation_type": "uses"
+        }
+      ]
+    },
+    {
+      "id": "coder-20",
+      "category": "aplicabilidad",
+      "question": "¿La exclusión de inactivos aplica al listado de valores activos o implica eliminar registros?",
+      "outcome": "answer",
+      "expected": "Aplica al listado de activos; desactivar preserva historial.",
+      "evidence": [
+        "fact.deactivation_preserves_history",
+        "fact.active_query_filters_state"
+      ]
+    },
+    {
+      "id": "coder-21",
+      "category": "aplicabilidad",
+      "question": "¿Qué evidencia valida el filtro de inactivos, no el borrado físico?",
+      "outcome": "answer",
+      "expected": "La regresión de exclusión de valores inactivos; no afirma borrado físico.",
+      "evidence": [
+        "test.active_values_exclude_inactive"
+      ]
+    },
+    {
+      "id": "coder-22",
+      "category": "aplicabilidad",
+      "question": "¿Puede aplicarse la regla de preservación de historial al exportador de facturación con este fixture?",
+      "outcome": "answer",
+      "expected": "No está justificado: el ADR cubre valores Coder y el exportador figura como componente no relacionado.",
+      "evidence": [
+        "document.adr_coder_activation",
+        "component.billing_invoice_export"
+      ]
+    },
+    {
+      "id": "coder-23",
+      "category": "aplicabilidad",
+      "question": "Si se desactiva un valor, ¿debe seguir disponible en el listado de activos?",
+      "outcome": "answer",
+      "expected": "No; se conserva el registro, pero el listado activo lo excluye.",
+      "evidence": [
+        "fact.deactivation_preserves_history",
+        "fact.active_query_filters_state"
+      ]
+    },
+    {
+      "id": "coder-24",
+      "category": "directa",
+      "question": "¿Cuál es la ruta HTTP exacta de activación?",
+      "outcome": "insufficient_evidence",
+      "expected": "El fixture identifica el endpoint, pero no aporta la ruta exacta.",
+      "evidence": []
+    },
+    {
+      "id": "coder-25",
+      "category": "directa",
+      "question": "¿Qué código HTTP devuelve una desactivación exitosa?",
+      "outcome": "insufficient_evidence",
+      "expected": "El fixture no documenta códigos de respuesta.",
+      "evidence": []
+    },
+    {
+      "id": "coder-26",
+      "category": "multisalto",
+      "question": "¿Qué consumidor Kafka procesa la baja después de persistirla?",
+      "outcome": "insufficient_evidence",
+      "expected": "La cadena documentada llega a la persistencia; no identifica consumidor ni tópico.",
+      "evidence": []
+    },
+    {
+      "id": "coder-27",
+      "category": "identidad",
+      "question": "¿Los dos registros de repositorio Coder son alias de la misma implementación?",
+      "outcome": "insufficient_evidence",
+      "expected": "Los IDs son distintos y el fixture no establece equivalencia.",
+      "evidence": []
+    },
+    {
+      "id": "coder-28",
+      "category": "aplicabilidad",
+      "question": "¿Cuánto tiempo se conserva el historial después de la baja?",
+      "outcome": "insufficient_evidence",
+      "expected": "Se conserva historial, pero no se indica plazo.",
+      "evidence": []
+    },
+    {
+      "id": "coder-29",
+      "category": "aplicabilidad",
+      "question": "¿Desde qué release exacto aplica la exclusión de inactivos?",
+      "outcome": "insufficient_evidence",
+      "expected": "El fixture no establece el release de entrada en vigor.",
+      "evidence": []
+    },
+    {
+      "id": "coder-30",
+      "category": "aplicabilidad",
+      "question": "¿Está permitido activar valores en otro tenant con permisos de administrador?",
+      "outcome": "insufficient_evidence",
+      "expected": "El alcance tenant está documentado, pero no una política de autorización que responda este caso.",
+      "evidence": []
+    }
+  ]
+}
