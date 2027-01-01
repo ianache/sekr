@@ -70,11 +70,11 @@ def _build_parser() -> _Parser:
     compile_command.add_argument("--budget", required=True, type=_positive_integer, metavar="N")
 
     evaluate = context_commands.add_parser("evaluate")
-    evaluate.add_argument("--db", default=".sekr/knowledge.sqlite", metavar="PATH")
+    evaluate.add_argument("--db", default=None, metavar="PATH")
     evaluate.add_argument("--case", required=True)
     evaluate.add_argument("--suite", metavar="PATH")
     evaluate.add_argument("--budget", default=6, type=_positive_integer, metavar="N")
-    evaluate.add_argument("--data-dir", default="data", metavar="PATH")
+    evaluate.add_argument("--data-dir", default=None, metavar="PATH")
     evaluate.add_argument("--oracle-path", metavar="PATH")
     evaluate.add_argument("--baseline-manifest", metavar="PATH")
     evaluate.add_argument("--candidate-manifest", metavar="PATH")
@@ -255,8 +255,8 @@ def _dispatch(arguments: argparse.Namespace) -> dict[str, object]:
 
     if arguments.context_command == "evaluate":
         if arguments.suite is not None:
-            if (arguments.oracle_path is not None or arguments.db != ".sekr/knowledge.sqlite"
-                    or arguments.data_dir != "data"
+            if (arguments.oracle_path is not None or arguments.db is not None
+                    or arguments.data_dir is not None
                     or any((arguments.baseline_manifest, arguments.candidate_manifest, arguments.fixture))):
                 raise StructuredError("INVALID_SUITE", "Suite cannot be combined with other dataset or oracle options")
             try:
@@ -283,6 +283,8 @@ def _dispatch(arguments: argparse.Namespace) -> dict[str, object]:
                     "ranking_policy": resolved.ranking_policy,
                 }
                 return result
+        arguments.db = arguments.db or ".sekr/knowledge.sqlite"
+        arguments.data_dir = arguments.data_dir or "data"
         oracle_path = arguments.oracle_path or str(
             Path(arguments.data_dir) / "oracle" / f"{arguments.case.replace('-', '_')}.json"
         )

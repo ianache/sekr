@@ -30,3 +30,6 @@ def test_suite_cli_runs_pinned_case_and_rejects_ambiguous_options(tmp_path):
     result = run("--oracle-path", str(tmp_path / "oracle.json"))
     assert result.returncode != 0
     assert json.loads(result.stdout)["error"]["code"] == "INVALID_SUITE"
+    result = run("--db", ".sekr/knowledge.sqlite")
+    assert result.returncode != 0
+    assert json.loads(result.stdout)["error"]["code"] == "INVALID_SUITE"
