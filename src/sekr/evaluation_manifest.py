@@ -1,5 +1,7 @@
 """Preflight checks for paired SEKR evaluation runs."""
 
+import hashlib
+import json
 import re
 from collections.abc import Mapping, Set
 
@@ -47,3 +49,27 @@ def validate_comparison(
     mismatches = [key for key in _SHARED_INPUTS if left[key] != right[key]]
     if mismatches:
         raise ValueError(f"Incomparable manifests: {', '.join(mismatches)}")
+
+
+def validate_fixture_comparison(baseline, candidate, fixture: bytes, budget: int) -> None:
+    """Bind the comparison to the exact JSON bytes supplied to the dataset loader."""
+    try:
+        data = json.loads(fixture)
+        source_commit = data["metadata"]["source_commit"]
+        refs = {
+            ref
+            for section in ("artifacts", "relations", "facts")
+            for record in data.get(section, [])
+            for ref in record.get("evidence", [])
+            if isinstance(ref, str)
+        }
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise ValueError("Invalid evaluation fixture") from error
+    validate_comparison(baseline, candidate, refs)
+    for field, actual in (
+        ("fixture_digest", hashlib.sha256(fixture).hexdigest()),
+        ("corpus_commit", source_commit),
+        ("context_budget", budget),
+    ):
+        if baseline[field] != actual:
+            raise ValueError(f"Manifest {field} does not match evaluation inputs")

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Sequence
 
 from sekr.benchmark import run_benchmark
@@ -12,6 +13,7 @@ from sekr.git_dataset import build_git_dataset
 from sekr.db import KnowledgeRepository, load_dataset, validate_dataset
 from sekr.delta import build_delta
 from sekr.errors import StructuredError
+from sekr.evaluation_manifest import validate_fixture_comparison
 from sekr.git_delta import GitDeltaSource
 from sekr.ingest import build_graph_projection
 from sekr.knowledge_check import (
@@ -72,6 +74,9 @@ def _build_parser() -> _Parser:
     evaluate.add_argument("--budget", default=6, type=_positive_integer, metavar="N")
     evaluate.add_argument("--data-dir", default="data", metavar="PATH")
     evaluate.add_argument("--oracle-path", metavar="PATH")
+    evaluate.add_argument("--baseline-manifest", metavar="PATH")
+    evaluate.add_argument("--candidate-manifest", metavar="PATH")
+    evaluate.add_argument("--fixture", metavar="PATH", help="JSON snapshot used instead of --db")
 
     ingest = commands.add_parser("ingest")
     ingest_commands = ingest.add_subparsers(dest="ingest_command", required=True)
@@ -247,10 +252,35 @@ def _dispatch(arguments: argparse.Namespace) -> dict[str, object]:
         return ContextCompiler(KnowledgeRepository(arguments.db)).compile(task, arguments.budget).to_dict()
 
     if arguments.context_command == "evaluate":
-        _require_valid_dataset(arguments.db)
         oracle_path = arguments.oracle_path or str(
             Path(arguments.data_dir) / "oracle" / f"{arguments.case.replace('-', '_')}.json"
         )
+        inputs = (arguments.baseline_manifest, arguments.candidate_manifest, arguments.fixture)
+        if any(value is not None for value in inputs):
+            if not all(inputs):
+                raise StructuredError(
+                    "INVALID_MANIFEST", "Provide both manifests and the fixture together"
+                )
+            try:
+                baseline, candidate = (
+                    json.loads(Path(path).read_bytes()) for path in inputs[:2]
+                )
+                if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+                    raise ValueError("Evaluation manifests must be JSON objects")
+                fixture = Path(arguments.fixture).read_bytes()
+                validate_fixture_comparison(baseline, candidate, fixture, arguments.budget)
+            except (OSError, ValueError) as error:
+                raise StructuredError("INVALID_MANIFEST", str(error)) from error
+            with TemporaryDirectory(prefix="sekr-evaluation-") as directory:
+                snapshot = Path(directory) / "fixture.json"
+                snapshot.write_bytes(fixture)
+                database = Path(directory) / "evaluation.sqlite"
+                load_dataset(database, snapshot)
+                _require_valid_dataset(database)
+                return evaluate_case(
+                    database, oracle_path, case=arguments.case, budget=arguments.budget
+                ).to_dict()
+        _require_valid_dataset(arguments.db)
         return evaluate_case(
             arguments.db, oracle_path, case=arguments.case, budget=arguments.budget
         ).to_dict()
