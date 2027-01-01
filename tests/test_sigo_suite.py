@@ -46,3 +46,19 @@ def test_sigo_suite_runs_via_cli_and_rejects_tampered_corpus(tmp_path):
     bad = run()
     assert bad.returncode != 0
     assert json.loads(bad.stdout)["error"]["code"] == "INVALID_SUITE"
+
+
+def test_missing_oracle_evidence_is_an_error_not_an_abstention(tmp_path):
+    resolved = resolve_suite(Path("data/suites/sigo/suite.json"), "installation")
+    fixture = json.loads(resolved.corpus)
+    fixture["artifacts"] = [item for item in fixture["artifacts"] if item["id"] != "sigo.install"]
+    fixture["relations"] = []
+    source, db, oracle = (tmp_path / name for name in ("source.json", "kb.sqlite", "oracle.json"))
+    source.write_text(json.dumps(fixture), encoding="utf-8")
+    oracle.write_bytes(resolved.oracle)
+    load_dataset(db, source)
+    from sekr.errors import StructuredError
+    import pytest
+    with pytest.raises(StructuredError) as exc:
+        evaluate_case(str(db), str(oracle), case="installation", budget=1, task=resolved.task)
+    assert exc.value.code == "EVALUATION_UNAVAILABLE"
