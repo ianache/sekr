@@ -14,6 +14,7 @@ from sekr.db import KnowledgeRepository, load_dataset, validate_dataset
 from sekr.delta import build_delta
 from sekr.errors import StructuredError
 from sekr.evaluation_manifest import validate_fixture_comparison
+from sekr.evaluation_suite import resolve_suite
 from sekr.git_delta import GitDeltaSource
 from sekr.ingest import build_graph_projection
 from sekr.knowledge_check import (
@@ -71,6 +72,7 @@ def _build_parser() -> _Parser:
     evaluate = context_commands.add_parser("evaluate")
     evaluate.add_argument("--db", default=".sekr/knowledge.sqlite", metavar="PATH")
     evaluate.add_argument("--case", required=True)
+    evaluate.add_argument("--suite", metavar="PATH")
     evaluate.add_argument("--budget", default=6, type=_positive_integer, metavar="N")
     evaluate.add_argument("--data-dir", default="data", metavar="PATH")
     evaluate.add_argument("--oracle-path", metavar="PATH")
@@ -252,6 +254,35 @@ def _dispatch(arguments: argparse.Namespace) -> dict[str, object]:
         return ContextCompiler(KnowledgeRepository(arguments.db)).compile(task, arguments.budget).to_dict()
 
     if arguments.context_command == "evaluate":
+        if arguments.suite is not None:
+            if (arguments.oracle_path is not None or arguments.db != ".sekr/knowledge.sqlite"
+                    or arguments.data_dir != "data"
+                    or any((arguments.baseline_manifest, arguments.candidate_manifest, arguments.fixture))):
+                raise StructuredError("INVALID_SUITE", "Suite cannot be combined with other dataset or oracle options")
+            try:
+                resolved = resolve_suite(Path(arguments.suite), arguments.case)
+            except (OSError, ValueError) as error:
+                raise StructuredError("INVALID_SUITE", str(error)) from error
+            with TemporaryDirectory(prefix="sekr-suite-") as directory:
+                root = Path(directory)
+                fixture = root / "corpus.json"
+                oracle = root / "oracle.json"
+                database = root / "evaluation.sqlite"
+                fixture.write_bytes(resolved.corpus)
+                oracle.write_bytes(resolved.oracle)
+                load_dataset(database, fixture)
+                _require_valid_dataset(database)
+                result = evaluate_case(
+                    str(database), str(oracle), case=arguments.case,
+                    budget=arguments.budget, task=resolved.task,
+                ).to_dict()
+                result["suite"] = {
+                    "suite_sha256": resolved.suite_digest,
+                    "corpus_sha256": resolved.corpus_digest,
+                    "oracle_sha256": resolved.oracle_digest,
+                    "ranking_policy": resolved.ranking_policy,
+                }
+                return result
         oracle_path = arguments.oracle_path or str(
             Path(arguments.data_dir) / "oracle" / f"{arguments.case.replace('-', '_')}.json"
         )
