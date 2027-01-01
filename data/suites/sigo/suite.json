@@ -1,0 +1,1 @@
+{"schema_version":1,"ranking_policy":"legacy-v1","corpus":{"path":"corpus.json","sha256":"14bd6c4769debfe6db09e6e3015c3d7282dc4a0d00ee7d86c5d07c658fac7381"},"cases":{"installation":{"task":"installation contract","oracle":{"path":"oracle.json","sha256":"5e2d445e94f922c1abef549553886d4e4e52335b9ff124abc87570b6c2ef61a3"}}}}
